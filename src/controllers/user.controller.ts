@@ -14,6 +14,10 @@ import { UserStatus } from "../enums/user-status.enum";
 import { OtpPurpose } from "../enums/otp-purpose.enum";
 import { userService } from "../services/user.service";
 import { otpService } from "../services/otp.service";
+import { socialMediaService } from "../services/social-media.service";
+import { SocialMediaOwnerType } from "../enums/social-media-owner-type.enum";
+import { SocialPlatform } from "../enums/social-platform.enum";
+import { UpsertOwnerSocialMediaDto } from "../validators/social-media.dto";
 import {
   cleanupUploadedFiles,
   getUploadedFilePath,
@@ -327,7 +331,79 @@ export class UserController {
       next(error);
     }
   }
-}
 
+
+  async getSocialMedia(req: AuthRequest, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const idParam = req.params.id as string;
+      const id = idParam === "me" && req.user ? req.user.id : idParam;
+      const data = await socialMediaService.findByOwner(id, SocialMediaOwnerType.USER);
+      res.status(200).json({ success: true, data });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async addOrUpdateSocialMedia(req: AuthRequest, res: Response, next: NextFunction): Promise<void> {
+    try {
+      if (!req.user) {
+        res.status(401).json({ success: false, message: "Unauthorized" });
+        return;
+      }
+      const idParam = req.params.id as string;
+      const id = idParam === "me" ? req.user.id : idParam;
+      const dto = await validateDto(UpsertOwnerSocialMediaDto, req.body);
+      const data = await socialMediaService.upsertForOwner(
+        id,
+        SocialMediaOwnerType.USER,
+        dto.platform,
+        dto.link,
+        { id: req.user.id, role: req.user.role }
+      );
+      res.status(200).json({
+        success: true,
+        data,
+        message: "Social media link updated successfully",
+      });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async removeSocialMedia(req: AuthRequest, res: Response, next: NextFunction): Promise<void> {
+    try {
+      if (!req.user) {
+        res.status(401).json({ success: false, message: "Unauthorized" });
+        return;
+      }
+      const idParam = req.params.id as string;
+      const id = idParam === "me" ? req.user.id : idParam;
+      const rawPlatform = req.params.platform as string;
+      const platform = rawPlatform?.trim().toLowerCase() as SocialPlatform;
+
+      if (!platform || !Object.values(SocialPlatform).includes(platform)) {
+        res.status(400).json({
+          success: false,
+          message: `Invalid social platform: ${rawPlatform}`,
+        });
+        return;
+      }
+
+      await socialMediaService.removeByOwnerAndPlatform(
+        id,
+        SocialMediaOwnerType.USER,
+        platform,
+        { id: req.user.id, role: req.user.role }
+      );
+
+      res.status(200).json({
+        success: true,
+        message: "Social media link removed successfully",
+      });
+    } catch (error) {
+      next(error);
+    }
+  }
+}
 
 export const userController = new UserController();

@@ -24,6 +24,17 @@ router.patch("/:id", authenticate, requireActiveUser, userUploadMiddleware, (req
   userController.update(req, res, next)
 );
 
+// User social media routes
+router.get("/:id/social-media", optionalAuthenticate, (req, res, next) =>
+  userController.getSocialMedia(req, res, next)
+);
+router.post("/:id/social-media", authenticate, requireActiveUser, (req, res, next) =>
+  userController.addOrUpdateSocialMedia(req, res, next)
+);
+router.delete("/:id/social-media/:platform", authenticate, requireActiveUser, (req, res, next) =>
+  userController.removeSocialMedia(req, res, next)
+);
+
 // Admin-only management endpoints
 router.use(authenticate, authorize(UserRole.Admin));
 

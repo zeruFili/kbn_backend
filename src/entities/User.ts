@@ -19,6 +19,7 @@ import { EventRegistration } from "./event-registration";
 import { LocalCredential } from "./LocalCredential";
 import { AuthIdentity } from "./AuthIdentity";
 import { MembershipCategory } from "./membership-category.entity";
+import { ProfessionalProfile } from "./professional-profile.entity";
 
 @Entity("user")
 export class User {
@@ -113,6 +114,9 @@ export class User {
 
   @OneToMany(() => EventRegistration, (registration) => registration.user)
   eventRegistrations?: EventRegistration[];
+
+  @OneToOne(() => ProfessionalProfile, (profile) => profile.user)
+  professionalProfile?: ProfessionalProfile | null;
 
   constructor() {
     Object.defineProperty(this, "name", {

@@ -1,8 +1,14 @@
 import {
-  Entity, PrimaryColumn, Column, CreateDateColumn,
-  Index, UpdateDateColumn,
+  Entity,
+  PrimaryColumn,
+  Column,
+  CreateDateColumn,
+  Index,
+  UpdateDateColumn,
+  OneToMany,
 } from "typeorm";
 import { CategoryType } from "../enums/category-type.enum";
+import { ProfessionalProfile } from "./professional-profile.entity";
 
 @Entity("category")
 @Index(["name", "type"], { unique: true })
@@ -35,4 +41,7 @@ export class Category {
 
   @UpdateDateColumn({ type: "timestamptz", nullable: true })
   updated_at: Date;
+
+  @OneToMany(() => ProfessionalProfile, (profile) => profile.category)
+  professionalProfiles?: ProfessionalProfile[];
 }

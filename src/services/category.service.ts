@@ -1,6 +1,7 @@
 import { AppDataSource } from "../config/data-source";
 import { Category } from "../entities/category";
 import { Company } from "../entities/company";
+import { ProfessionalProfile } from "../entities/professional-profile.entity";
 import { CategoryType } from "../enums/category-type.enum";
 import { AppError } from "../middlewares/error.middleware";
 import { deleteFile } from "../utils/upload.utils";
@@ -18,6 +19,7 @@ export interface CategoryFilterOptions {
 
 export type CategoryWithCount = Category & {
   company_count: number;
+  professional_count: number;
 };
 
 export interface PaginatedCategoriesResult {
@@ -32,6 +34,7 @@ export interface PaginatedCategoriesResult {
 
 const repo = () => AppDataSource.getRepository(Category);
 const companyRepo = () => AppDataSource.getRepository(Company);
+const professionalRepo = () => AppDataSource.getRepository(ProfessionalProfile);
 
 export class CategoryService {
   async findAll(options: CategoryFilterOptions = {}): Promise<PaginatedCategoriesResult> {
@@ -66,10 +69,12 @@ export class CategoryService {
     const total = await qb.getCount();
     const categories = await qb.skip((page - 1) * limit).take(limit).getMany();
 
-    const countMap = new Map<string, number>();
+    const companyCountMap = new Map<string, number>();
+    const professionalCountMap = new Map<string, number>();
+
     if (categories.length > 0) {
       const categoryIds = categories.map((c) => c.id);
-      const rawCounts = await companyRepo()
+      const rawCompanyCounts = await companyRepo()
         .createQueryBuilder("company")
         .select("company.business_category_id", "categoryId")
         .addSelect("COUNT(*)", "count")
@@ -77,14 +82,27 @@ export class CategoryService {
         .groupBy("company.business_category_id")
         .getRawMany<{ categoryId: string; count: string }>();
 
-      for (const row of rawCounts) {
-        countMap.set(row.categoryId, parseInt(row.count, 10) || 0);
+      for (const row of rawCompanyCounts) {
+        companyCountMap.set(row.categoryId, parseInt(row.count, 10) || 0);
+      }
+
+      const rawProfessionalCounts = await professionalRepo()
+        .createQueryBuilder("professional")
+        .select("professional.category_id", "categoryId")
+        .addSelect("COUNT(*)", "count")
+        .where("professional.category_id IN (:...categoryIds)", { categoryIds })
+        .groupBy("professional.category_id")
+        .getRawMany<{ categoryId: string; count: string }>();
+
+      for (const row of rawProfessionalCounts) {
+        professionalCountMap.set(row.categoryId, parseInt(row.count, 10) || 0);
       }
     }
 
     const data: CategoryWithCount[] = categories.map((cat) => ({
       ...cat,
-      company_count: countMap.get(cat.id) ?? 0,
+      company_count: companyCountMap.get(cat.id) ?? 0,
+      professional_count: professionalCountMap.get(cat.id) ?? 0,
     }));
 
     return {
@@ -106,12 +124,18 @@ export class CategoryService {
     return category;
   }
 
+  private async getCounts(id: string): Promise<{ company_count: number; professional_count: number }> {
+    const [company_count, professional_count] = await Promise.all([
+      companyRepo().count({ where: { business_category_id: id } }),
+      professionalRepo().count({ where: { category_id: id } }),
+    ]);
+    return { company_count, professional_count };
+  }
+
   async findById(id: string): Promise<CategoryWithCount> {
     const category = await this.findEntityById(id);
-    const company_count = await companyRepo().count({
-      where: { business_category_id: id },
-    });
-    return { ...category, company_count };
+    const counts = await this.getCounts(id);
+    return { ...category, ...counts };
   }
 
   async create(dto: CreateCategoryDto): Promise<CategoryWithCount> {
@@ -140,7 +164,7 @@ export class CategoryService {
     });
 
     const saved = await repo().save(category);
-    return { ...saved, company_count: 0 };
+    return { ...saved, company_count: 0, professional_count: 0 };
   }
 
   async update(id: string, dto: UpdateCategoryDto): Promise<CategoryWithCount> {
@@ -186,34 +210,34 @@ export class CategoryService {
       deleteFile(prevIcon);
     }
 
-    const company_count = await companyRepo().count({
-      where: { business_category_id: id },
-    });
-
-    return { ...saved, company_count };
+    const counts = await this.getCounts(id);
+    return { ...saved, ...counts };
   }
 
   async updateStatus(id: string, isActive: boolean): Promise<CategoryWithCount> {
     const category = await this.findEntityById(id);
     category.is_active = isActive;
     const saved = await repo().save(category);
-    const company_count = await companyRepo().count({
-      where: { business_category_id: id },
-    });
-    return { ...saved, company_count };
+    const counts = await this.getCounts(id);
+    return { ...saved, ...counts };
   }
 
   async remove(id: string): Promise<void> {
     const category = await this.findEntityById(id);
 
-    const associatedCompaniesCount = await companyRepo().count({
-      where: { business_category_id: id },
-    });
+    const { company_count, professional_count } = await this.getCounts(id);
 
-    if (associatedCompaniesCount > 0) {
+    if (company_count > 0) {
       throw new AppError(
         400,
-        `Cannot delete category '${category.name}' because it is assigned to ${associatedCompaniesCount} company/companies. Deactivate it instead.`
+        `Cannot delete category '${category.name}' because it is assigned to ${company_count} company/companies. Deactivate it instead.`
+      );
+    }
+
+    if (professional_count > 0) {
+      throw new AppError(
+        400,
+        `Cannot delete category '${category.name}' because it is assigned to ${professional_count} professional profile(s). Deactivate it instead.`
       );
     }
 

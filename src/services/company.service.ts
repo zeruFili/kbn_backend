@@ -1,7 +1,10 @@
 import { AppDataSource } from "../config/data-source";
 import { Company } from "../entities/company";
 import { CompanySocialMedia } from "../entities/company-social-media";
+import { SocialMedia } from "../entities/social-media.entity";
 import { Category } from "../entities/category";
+import { CategoryType } from "../enums/category-type.enum";
+import { SocialMediaOwnerType } from "../enums/social-media-owner-type.enum";
 import { VerificationStatus } from "../enums/verification-status.enum";
 import { CompanyStatus } from "../enums/company-status.enum";
 import { SocialPlatform } from "../enums/social-platform.enum";
@@ -179,6 +182,12 @@ export class CompanyService {
     if (!category) {
       throw new AppError(400, "Invalid business category ID: category does not exist");
     }
+    if (category.type !== undefined && category.type !== CategoryType.COMPANY) {
+      throw new AppError(400, "Invalid business category: category must be of type 'company'");
+    }
+    if (category.is_active === false) {
+      throw new AppError(400, "Invalid business category: category is inactive");
+    }
 
     const status = dto.status ?? CompanyStatus.ACTIVE;
     const is_active =
@@ -244,6 +253,12 @@ export class CompanyService {
       });
       if (!category) {
         throw new AppError(400, "Invalid business category ID: category does not exist");
+      }
+      if (category.type !== undefined && category.type !== CategoryType.COMPANY) {
+        throw new AppError(400, "Invalid business category: category must be of type 'company'");
+      }
+      if (category.is_active === false) {
+        throw new AppError(400, "Invalid business category: category is inactive");
       }
     }
 
@@ -456,6 +471,10 @@ export class CompanyService {
     }
 
     await socialMediaRepo().delete({ company_id: id });
+    await AppDataSource.getRepository(SocialMedia).delete({
+      owner_id: id,
+      owner_type: SocialMediaOwnerType.COMPANY,
+    });
     await repo().delete(id);
   }
 

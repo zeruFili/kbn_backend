@@ -27,4 +27,15 @@ export {
   UpdateEventRegistrationStatusDto,
   EventRegistrationQueryDto,
 } from "./event-registration.dto";
+export {
+  CreateProfessionalProfileDto,
+  UpdateProfessionalProfileDto,
+  UpdateProfessionalStatusDto,
+  UpdateProfessionalFeaturedDto,
+} from "./professional-profile.dto";
+export {
+  CreateSocialMediaDto,
+  UpdateSocialMediaDto,
+  UpsertOwnerSocialMediaDto,
+} from "./social-media.dto";
 

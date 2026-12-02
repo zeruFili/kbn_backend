@@ -22,7 +22,8 @@ export class CategoryController {
       const page = req.query.page ? parseInt(req.query.page as string, 10) : 1;
       const limit = req.query.limit ? parseInt(req.query.limit as string, 10) : 50;
       const search = req.query.search as string | undefined;
-      const type = req.query.type as CategoryType | undefined;
+      const rawType = req.query.type as string | undefined;
+      const type = rawType ? (rawType.trim().toLowerCase() as CategoryType) : undefined;
       const isActiveParam = req.query.is_active as string | undefined;
       const is_active =
         isActiveParam !== undefined ? isActiveParam === "true" : undefined;

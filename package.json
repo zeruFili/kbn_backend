@@ -24,7 +24,10 @@
     "test:otp": "ts-node src/tests/otp-verification.test.ts",
     "test:google-auth": "ts-node src/tests/google-auth.test.ts",
     "test:membership-category": "ts-node src/tests/membership-category-registration.test.ts",
-    "test:featured": "ts-node src/tests/featured.test.ts"
+    "test:featured": "ts-node src/tests/featured.test.ts",
+    "test:professional-profile": "ts-node src/tests/professional-profile.test.ts",
+    "test:category": "ts-node src/tests/category.test.ts",
+    "test:social-media": "ts-node src/tests/social-media.test.ts"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",

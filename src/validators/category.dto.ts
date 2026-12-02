@@ -14,6 +14,9 @@ export class CreateCategoryDto {
   name: string;
 
   @IsOptional()
+  @Transform(({ value }) =>
+    typeof value === "string" ? value.trim().toLowerCase() : value
+  )
   @IsEnum(CategoryType)
   type?: CategoryType;
 
@@ -45,6 +48,9 @@ export class UpdateCategoryDto {
   name?: string;
 
   @IsOptional()
+  @Transform(({ value }) =>
+    typeof value === "string" ? value.trim().toLowerCase() : value
+  )
   @IsEnum(CategoryType)
   type?: CategoryType;
 

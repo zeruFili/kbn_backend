@@ -167,6 +167,13 @@ export class ProfessionalProfileController {
 
       const { profileImageUrl, licenseDocumentUrl } = resolveProfessionalFiles(req);
 
+      let socialMedia = req.body.social_media;
+      if (typeof socialMedia === "string") {
+        try {
+          socialMedia = JSON.parse(socialMedia);
+        } catch {}
+      }
+
       const payload: Record<string, unknown> = {
         ...req.body,
         ...(req.body.categoryId && !req.body.category_id
@@ -174,6 +181,7 @@ export class ProfessionalProfileController {
           : {}),
         ...(profileImageUrl ? { profile_image_url: profileImageUrl } : {}),
         ...(licenseDocumentUrl ? { license_document_url: licenseDocumentUrl } : {}),
+        ...(socialMedia !== undefined ? { social_media: socialMedia } : {}),
       };
 
       const dto = await validateContentDto(CreateProfessionalProfileDto, payload);
@@ -199,6 +207,13 @@ export class ProfessionalProfileController {
 
       const id = contentResourceId(req);
       const { profileImageUrl, licenseDocumentUrl } = resolveProfessionalFiles(req);
+
+      let socialMedia = req.body.social_media;
+      if (typeof socialMedia === "string") {
+        try {
+          socialMedia = JSON.parse(socialMedia);
+        } catch {}
+      }
 
       const isImageRemoved =
         req.body.remove_profile_image === "true" ||
@@ -235,6 +250,7 @@ export class ProfessionalProfileController {
           : {}),
         ...(finalImage !== undefined ? { profile_image_url: finalImage } : {}),
         ...(finalLicense !== undefined ? { license_document_url: finalLicense } : {}),
+        ...(socialMedia !== undefined ? { social_media: socialMedia } : {}),
       };
 
       delete payload.remove_profile_image;

@@ -10,6 +10,17 @@ import {
 } from "../utils/content-controller.utils";
 import { cleanupUploadedFiles, getFilePathsFromRequest } from "../utils/upload.utils";
 import { Status } from "../enums/event.enum";
+import { AppError } from "../middlewares/error.middleware";
+
+function parseOptionalBoolean(value: unknown): boolean | undefined {
+  if (typeof value === "boolean") return value;
+  if (typeof value === "string") {
+    const normalized = value.trim().toLowerCase();
+    if (normalized === "true") return true;
+    if (normalized === "false") return false;
+  }
+  return undefined;
+}
 
 export class ArticleController {
   async list(req: Request, res: Response, next: NextFunction): Promise<void> {
@@ -18,7 +29,17 @@ export class ArticleController {
       const currentUser = authReq.user
         ? { id: authReq.user.id, role: authReq.user.role }
         : undefined;
-      res.status(200).json({ success: true, data: await articleService.list(currentUser) });
+      const publicOnly = req.query.public === "true";
+      res.status(200).json({ success: true, data: await articleService.list(currentUser, publicOnly) });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async listMine(req: AuthRequest, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const userId = contentAdminId(req);
+      res.status(200).json({ success: true, data: await articleService.listByAuthor(userId) });
     } catch (error) {
       next(error);
     }
@@ -26,7 +47,14 @@ export class ArticleController {
 
   async findById(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
-      res.status(200).json({ success: true, data: await articleService.findById(contentResourceId(req)) });
+      const authReq = req as AuthRequest;
+      const currentUser = authReq.user
+        ? { id: authReq.user.id, role: authReq.user.role }
+        : undefined;
+      res.status(200).json({
+        success: true,
+        data: await articleService.findById(contentResourceId(req), currentUser),
+      });
     } catch (error) {
       next(error);
     }
@@ -34,6 +62,7 @@ export class ArticleController {
 
   async create(req: AuthRequest, res: Response, next: NextFunction): Promise<void> {
     try {
+      const userId = contentAdminId(req);
       const uploadedFiles = getFilePathsFromRequest(req, "article");
       let featured_image: string[] = [];
 
@@ -49,8 +78,9 @@ export class ArticleController {
       const rawDate = req.body.publication_date || req.body.publicationDate || req.body.date;
       const publicationDate = rawDate ? new Date(rawDate) : new Date();
 
-      const rawStatus = (req.body.status || "draft").toString().toLowerCase();
+      const rawStatus = (req.body.status || "published").toString().toLowerCase();
       const status = rawStatus === "published" ? Status.PUBLISHED : Status.DRAFT;
+      const isActive = parseOptionalBoolean(req.body.is_active ?? req.body.isActive);
 
       const payload = {
         title: req.body.title?.trim() || "",
@@ -59,10 +89,14 @@ export class ArticleController {
         status,
         excerpt: (req.body.excerpt || req.body.description || req.body.content || "").trim(),
         ...(featured_image.length > 0 ? { featured_image } : {}),
+        ...(isActive !== undefined ? { is_active: isActive } : {}),
       };
 
       const dto = await validateContentDto(CreateArticleDto, payload);
-      const data = await articleService.create(dto, contentAdminId(req));
+      const data = await articleService.create(dto, {
+        id: userId,
+        role: req.user?.role,
+      });
 
       res.status(201).json({
         success: true,
@@ -75,8 +109,9 @@ export class ArticleController {
     }
   }
 
-  async update(req: Request, res: Response, next: NextFunction): Promise<void> {
+  async update(req: AuthRequest, res: Response, next: NextFunction): Promise<void> {
     try {
+      const userId = contentAdminId(req);
       const uploadedFiles = getFilePathsFromRequest(req, "article");
       let featured_image: string[] | null | undefined = undefined;
 
@@ -96,6 +131,7 @@ export class ArticleController {
 
       const rawStatus = req.body.status !== undefined ? req.body.status.toString().toLowerCase() : undefined;
       const status = rawStatus !== undefined ? (rawStatus === "published" ? Status.PUBLISHED : Status.DRAFT) : undefined;
+      const isActive = parseOptionalBoolean(req.body.is_active ?? req.body.isActive);
 
       const payload = {
         ...(req.body.title !== undefined ? { title: req.body.title.trim() } : {}),
@@ -106,10 +142,14 @@ export class ArticleController {
         ...(publicationDate !== undefined ? { publication_date: publicationDate } : {}),
         ...(status !== undefined ? { status } : {}),
         ...(featured_image !== undefined ? { featured_image } : {}),
+        ...(isActive !== undefined ? { is_active: isActive } : {}),
       };
 
       const dto = await validateContentDto(UpdateArticleDto, payload);
-      const data = await articleService.update(contentResourceId(req), dto);
+      const data = await articleService.update(contentResourceId(req), dto, {
+        id: userId,
+        role: req.user?.role,
+      });
 
       res.status(200).json({
         success: true,
@@ -122,9 +162,30 @@ export class ArticleController {
     }
   }
 
-  async remove(req: Request, res: Response, next: NextFunction): Promise<void> {
+  async updateStatus(req: AuthRequest, res: Response, next: NextFunction): Promise<void> {
     try {
-      await articleService.remove(contentResourceId(req));
+      const isActive = parseOptionalBoolean(req.body.is_active ?? req.body.isActive);
+      if (isActive === undefined) {
+        throw new AppError(400, "is_active boolean field is required");
+      }
+      const data = await articleService.setActiveStatus(contentResourceId(req), isActive);
+      res.status(200).json({
+        success: true,
+        data,
+        message: `Article ${isActive ? "activated" : "deactivated"} successfully`,
+      });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async remove(req: AuthRequest, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const userId = contentAdminId(req);
+      await articleService.remove(contentResourceId(req), {
+        id: userId,
+        role: req.user?.role,
+      });
       res.status(200).json({ success: true, message: "Article deleted successfully" });
     } catch (error) {
       next(error);

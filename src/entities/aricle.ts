@@ -38,6 +38,10 @@ export class Article {
   })
   status: Status;
 
+  @Index()
+  @Column({ type: "boolean", default: true })
+  is_active: boolean;
+
   @Column({ type: "text" })
   excerpt: string;
 

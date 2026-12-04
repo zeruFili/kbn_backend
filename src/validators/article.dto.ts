@@ -1,5 +1,5 @@
 import { Type } from "class-transformer";
-import { IsArray, IsDate, IsEnum, IsOptional, IsString, ArrayMaxSize, Length } from "class-validator";
+import { IsArray, IsBoolean, IsDate, IsEnum, IsOptional, IsString, ArrayMaxSize, Length } from "class-validator";
 import { Status } from "../enums/event.enum";
 
 export class CreateArticleDto {
@@ -9,6 +9,7 @@ export class CreateArticleDto {
   @Type(() => Date) @IsDate() publication_date: Date;
   @IsEnum(Status) status: Status;
   @IsString() excerpt: string;
+  @IsOptional() @IsBoolean() is_active?: boolean;
 }
 
 export class UpdateArticleDto {
@@ -18,4 +19,5 @@ export class UpdateArticleDto {
   @IsOptional() @Type(() => Date) @IsDate() publication_date?: Date;
   @IsOptional() @IsEnum(Status) status?: Status;
   @IsOptional() @IsString() excerpt?: string;
+  @IsOptional() @IsBoolean() is_active?: boolean;
 }

@@ -17,8 +17,10 @@ const articleUploadMiddleware = createUploadFieldsMiddleware({
 });
 
 router.get("/", optionalAuthenticate, (req, res, next) => articleController.list(req, res, next));
+router.get("/my", authenticate, (req, res, next) => articleController.listMine(req, res, next));
 router.get("/:id", optionalAuthenticate, (req, res, next) => articleController.findById(req, res, next));
-router.post("/", authenticate, authorize(UserRole.Admin), articleUploadMiddleware, (req, res, next) => articleController.create(req, res, next));
-router.patch("/:id", authenticate, authorize(UserRole.Admin), articleUploadMiddleware, (req, res, next) => articleController.update(req, res, next));
-router.delete("/:id", authenticate, authorize(UserRole.Admin), (req, res, next) => articleController.remove(req, res, next));
+router.post("/", authenticate, articleUploadMiddleware, (req, res, next) => articleController.create(req, res, next));
+router.patch("/:id/status", authenticate, authorize(UserRole.Admin), (req, res, next) => articleController.updateStatus(req, res, next));
+router.patch("/:id", authenticate, articleUploadMiddleware, (req, res, next) => articleController.update(req, res, next));
+router.delete("/:id", authenticate, (req, res, next) => articleController.remove(req, res, next));
 export default router;

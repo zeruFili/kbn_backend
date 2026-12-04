@@ -255,8 +255,13 @@ export class ProfessionalProfileService {
 
     await this.validateProfessionalCategory(dto.category_id);
 
-    const { user_id: _u, status: dtoStatus, is_featured: dtoFeatured, ...profileData } =
-      dto;
+    const {
+      user_id: _u,
+      status: dtoStatus,
+      is_featured: dtoFeatured,
+      social_media,
+      ...profileData
+    } = dto;
 
     const profile = repo().create({
       ...profileData,
@@ -266,6 +271,29 @@ export class ProfessionalProfileService {
     });
 
     const saved = await repo().save(profile);
+
+    if (social_media && social_media.length > 0) {
+      const deduped = Array.from(
+        new Map(
+          social_media
+            .filter((sm) => sm.link && sm.link.trim())
+            .map((sm) => [sm.platform, sm.link.trim()])
+        ).entries()
+      );
+      if (deduped.length > 0) {
+        const smEntities = deduped.map(([platform, link]) =>
+          socialMediaRepo().create({
+            owner_id: saved.id,
+            owner_type: SocialMediaOwnerType.PROFESSIONAL,
+            platform,
+            link,
+            created_by: currentUser.id ?? null,
+          })
+        );
+        await socialMediaRepo().save(smEntities);
+      }
+    }
+
     return this.findById(saved.id);
   }
 
@@ -315,7 +343,12 @@ export class ProfessionalProfileService {
     const prevLicense = profile.license_document_url;
     const prevImage = profile.profile_image_url;
 
-    const { status: dtoStatus, is_featured: dtoFeatured, ...editableData } = dto;
+    const {
+      status: dtoStatus,
+      is_featured: dtoFeatured,
+      social_media,
+      ...editableData
+    } = dto;
     Object.assign(profile, editableData);
 
     if (isAdmin && dtoStatus !== undefined) {
@@ -327,6 +360,32 @@ export class ProfessionalProfileService {
     profile.updated_at = new Date();
 
     const saved = await repo().save(profile);
+
+    if (social_media !== undefined) {
+      await socialMediaRepo().delete({
+        owner_id: id,
+        owner_type: SocialMediaOwnerType.PROFESSIONAL,
+      });
+      const deduped = Array.from(
+        new Map(
+          social_media
+            .filter((sm) => sm.link && sm.link.trim())
+            .map((sm) => [sm.platform, sm.link.trim()])
+        ).entries()
+      );
+      if (deduped.length > 0) {
+        const smEntities = deduped.map(([platform, link]) =>
+          socialMediaRepo().create({
+            owner_id: id,
+            owner_type: SocialMediaOwnerType.PROFESSIONAL,
+            platform,
+            link,
+            created_by: currentUser.id ?? null,
+          })
+        );
+        await socialMediaRepo().save(smEntities);
+      }
+    }
 
     if (
       dto.license_document_url !== undefined &&

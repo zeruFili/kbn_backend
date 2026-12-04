@@ -1,4 +1,4 @@
-import { Transform } from "class-transformer";
+import { Transform, Type } from "class-transformer";
 import {
   IsString,
   IsOptional,
@@ -10,9 +10,46 @@ import {
   IsInt,
   Min,
   Max,
+  MaxLength,
   Length,
+  ValidateNested,
 } from "class-validator";
 import { ProfessionalStatus } from "../enums/professional-status.enum";
+import { SocialPlatform } from "../enums/social-platform.enum";
+
+export class ProfessionalSocialMediaDto {
+  @Transform(({ value }) =>
+    typeof value === "string" ? value.trim().toLowerCase() : value
+  )
+  @IsEnum(SocialPlatform)
+  platform: SocialPlatform;
+
+  @IsString()
+  @Length(1, 255)
+  link: string;
+}
+
+function emptyStringToUndefined(value: unknown): unknown {
+  if (typeof value === "string" && value.trim() === "") return undefined;
+  return value;
+}
+
+function emptyStringToNull(value: unknown): unknown {
+  if (typeof value === "string" && value.trim() === "") return null;
+  return value;
+}
+
+function transformSocialMediaArray(value: unknown): unknown {
+  if (typeof value === "string") {
+    try {
+      const parsed = JSON.parse(value);
+      if (Array.isArray(parsed)) return parsed;
+    } catch {
+      return value;
+    }
+  }
+  return value;
+}
 
 function transformStringArray(value: unknown): unknown {
   if (typeof value === "string") {
@@ -83,28 +120,40 @@ export class CreateProfessionalProfileDto {
   profile_image_url?: string;
 
   @IsOptional()
+  @Transform(({ value }) => emptyStringToUndefined(value))
   @IsString()
   @Length(1, 30)
   phone_number?: string;
 
   @IsOptional()
+  @Transform(({ value }) => emptyStringToUndefined(value))
   @IsEmail()
   @Length(1, 255)
   email?: string;
 
   @IsOptional()
+  @Transform(({ value }) => emptyStringToUndefined(value))
   @IsString()
-  @Length(1, 255)
+  @MaxLength(255)
   website?: string;
 
   @IsOptional()
+  @Transform(({ value }) => emptyStringToUndefined(value))
   @IsString()
   @Length(1, 255)
   location?: string;
 
   @IsOptional()
+  @Transform(({ value }) => emptyStringToUndefined(value))
   @IsString()
   address?: string;
+
+  @IsOptional()
+  @Transform(({ value }) => transformSocialMediaArray(value))
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => ProfessionalSocialMediaDto)
+  social_media?: ProfessionalSocialMediaDto[];
 
   @IsOptional()
   @Transform(({ value }) =>
@@ -163,28 +212,40 @@ export class UpdateProfessionalProfileDto {
   profile_image_url?: string | null;
 
   @IsOptional()
+  @Transform(({ value }) => emptyStringToNull(value))
   @IsString()
   @Length(1, 30)
   phone_number?: string | null;
 
   @IsOptional()
+  @Transform(({ value }) => emptyStringToNull(value))
   @IsEmail()
   @Length(1, 255)
   email?: string | null;
 
   @IsOptional()
+  @Transform(({ value }) => emptyStringToNull(value))
   @IsString()
-  @Length(1, 255)
+  @MaxLength(255)
   website?: string | null;
 
   @IsOptional()
+  @Transform(({ value }) => emptyStringToNull(value))
   @IsString()
   @Length(1, 255)
   location?: string | null;
 
   @IsOptional()
+  @Transform(({ value }) => emptyStringToNull(value))
   @IsString()
   address?: string | null;
+
+  @IsOptional()
+  @Transform(({ value }) => transformSocialMediaArray(value))
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => ProfessionalSocialMediaDto)
+  social_media?: ProfessionalSocialMediaDto[];
 
   @IsOptional()
   @Transform(({ value }) =>

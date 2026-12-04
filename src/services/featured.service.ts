@@ -2,8 +2,11 @@ import { In } from "typeorm";
 import { AppDataSource } from "../config/data-source";
 import { FeaturedMember } from "../entities/featured-member";
 import { FeaturedCompany } from "../entities/featured-company";
+import { FeaturedProfessional } from "../entities/featured-professional";
 import { User } from "../entities/User";
 import { Company } from "../entities/company";
+import { ProfessionalProfile } from "../entities/professional-profile.entity";
+import { ProfessionalStatus } from "../enums/professional-status.enum";
 import { AppError } from "../middlewares/error.middleware";
 
 export class FeaturedService {
@@ -15,12 +18,20 @@ export class FeaturedService {
     return AppDataSource.getRepository(FeaturedCompany);
   }
 
+  private get featuredProfessionalRepo() {
+    return AppDataSource.getRepository(FeaturedProfessional);
+  }
+
   private get userRepo() {
     return AppDataSource.getRepository(User);
   }
 
   private get companyRepo() {
     return AppDataSource.getRepository(Company);
+  }
+
+  private get professionalRepo() {
+    return AppDataSource.getRepository(ProfessionalProfile);
   }
 
   /**
@@ -160,18 +171,113 @@ export class FeaturedService {
   }
 
   /**
-   * Combined fetch for both featured members and companies
+   * Fetch all active featured professionals ordered by display_order
+   */
+  async getFeaturedProfessionals(): Promise<FeaturedProfessional[]> {
+    return this.featuredProfessionalRepo
+      .createQueryBuilder("fp")
+      .innerJoinAndSelect("fp.professional", "professional")
+      .leftJoinAndSelect("professional.user", "user")
+      .leftJoinAndSelect("professional.category", "category")
+      .where("professional.status IN (:...visibleStatuses)", {
+        visibleStatuses: [ProfessionalStatus.ACTIVE, ProfessionalStatus.APPROVED],
+      })
+      .orderBy("fp.display_order", "ASC")
+      .addOrderBy("fp.created_at", "ASC")
+      .getMany();
+  }
+
+  /**
+   * Set featured professionals (admin only)
+   * Enforces 5 to 7 professionals selection, no duplicates, and active status
+   */
+  async setFeaturedProfessionals(
+    professionalIds: string[]
+  ): Promise<FeaturedProfessional[]> {
+    if (!Array.isArray(professionalIds)) {
+      throw new AppError(
+        400,
+        "professionalIds must be an array of professional IDs."
+      );
+    }
+
+    if (professionalIds.length < 5 || professionalIds.length > 7) {
+      throw new AppError(
+        400,
+        `You must select between 5 and 7 featured professionals. Currently selected: ${professionalIds.length}.`
+      );
+    }
+
+    const uniqueIds = Array.from(new Set(professionalIds));
+    if (uniqueIds.length !== professionalIds.length) {
+      throw new AppError(
+        400,
+        "Duplicate professionals are not allowed in the featured list."
+      );
+    }
+
+    // Verify all professionals exist in the database
+    const professionals = await this.professionalRepo.findBy({
+      id: In(professionalIds),
+    });
+    if (professionals.length !== professionalIds.length) {
+      const foundIds = new Set(professionals.map((p) => p.id));
+      const missing = professionalIds.filter((id) => !foundIds.has(id));
+      throw new AppError(
+        400,
+        `One or more selected professionals do not exist: ${missing.join(", ")}`
+      );
+    }
+
+    // Ensure only active/approved professionals can be featured
+    const inactive = professionals.filter(
+      (p) =>
+        p.status !== ProfessionalStatus.ACTIVE &&
+        p.status !== ProfessionalStatus.APPROVED
+    );
+    if (inactive.length > 0) {
+      throw new AppError(
+        400,
+        "Only active professionals can be selected as featured."
+      );
+    }
+
+    // Replace featured records in transaction
+    await AppDataSource.transaction(async (manager) => {
+      await manager
+        .createQueryBuilder()
+        .delete()
+        .from(FeaturedProfessional)
+        .execute();
+
+      const repo = manager.getRepository(FeaturedProfessional);
+      const entities = professionalIds.map((professionalId, index) =>
+        repo.create({
+          professional_id: professionalId,
+          display_order: index + 1,
+        })
+      );
+      await repo.save(entities);
+    });
+
+    return this.getFeaturedProfessionals();
+  }
+
+  /**
+   * Combined fetch for featured members, companies, and professionals
    */
   async getFeaturedCombined(): Promise<{
     members: FeaturedMember[];
     companies: FeaturedCompany[];
+    professionals: FeaturedProfessional[];
   }> {
-    const [members, companies] = await Promise.all([
+    const [members, companies, professionals] = await Promise.all([
       this.getFeaturedMembers(),
       this.getFeaturedCompanies(),
+      this.getFeaturedProfessionals(),
     ]);
 
-    return { members, companies };
+    return { members, companies, professionals };
   }
 }
 

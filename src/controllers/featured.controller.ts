@@ -83,6 +83,39 @@ export class FeaturedController {
       next(err);
     }
   }
+
+  async getFeaturedProfessionals(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const professionals = await featuredService.getFeaturedProfessionals();
+      res.status(200).json({
+        success: true,
+        data: professionals,
+      });
+    } catch (err) {
+      next(err);
+    }
+  }
+
+  async setFeaturedProfessionals(req: AuthRequest, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const professionalIds =
+        req.body.professionalIds ||
+        req.body.professional_ids;
+
+      if (!professionalIds || !Array.isArray(professionalIds)) {
+        throw new AppError(400, "professionalIds array is required.");
+      }
+
+      const updated = await featuredService.setFeaturedProfessionals(professionalIds);
+      res.status(200).json({
+        success: true,
+        message: "Featured professionals updated successfully.",
+        data: updated,
+      });
+    } catch (err) {
+      next(err);
+    }
+  }
 }
 
 export const featuredController = new FeaturedController();

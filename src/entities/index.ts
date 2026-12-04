@@ -18,3 +18,4 @@ export { MembershipCategory } from "./membership-category.entity";
 export { LoveGift } from "./love-gift";
 export { FeaturedMember } from "./featured-member";
 export { FeaturedCompany } from "./featured-company";
+export { FeaturedProfessional } from "./featured-professional";

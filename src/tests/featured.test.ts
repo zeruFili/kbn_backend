@@ -107,6 +107,57 @@ async function runFeaturedTests() {
     console.log("✓ Correctly rejected duplicate company IDs with 400 error");
   }
 
+  // 7. Professionals count validation < 5
+  console.log("Test 7: Rejecting fewer than 5 professionals");
+  try {
+    await featuredService.setFeaturedProfessionals(["id-1", "id-2", "id-3", "id-4"]);
+    assert.fail("Should have thrown AppError for < 5 professionals");
+  } catch (err: any) {
+    assert.strictEqual(err instanceof AppError, true);
+    assert.strictEqual(err.statusCode, 400);
+    assert.ok(err.message.includes("between 5 and 7"));
+    console.log("✓ Correctly rejected 4 professionals with 400 error");
+  }
+
+  // 8. Professionals count validation > 7
+  console.log("Test 8: Rejecting more than 7 professionals");
+  try {
+    await featuredService.setFeaturedProfessionals([
+      "id-1",
+      "id-2",
+      "id-3",
+      "id-4",
+      "id-5",
+      "id-6",
+      "id-7",
+      "id-8",
+    ]);
+    assert.fail("Should have thrown AppError for > 7 professionals");
+  } catch (err: any) {
+    assert.strictEqual(err instanceof AppError, true);
+    assert.strictEqual(err.statusCode, 400);
+    assert.ok(err.message.includes("between 5 and 7"));
+    console.log("✓ Correctly rejected 8 professionals with 400 error");
+  }
+
+  // 9. Duplicate professionals validation
+  console.log("Test 9: Rejecting duplicate professionals");
+  try {
+    await featuredService.setFeaturedProfessionals([
+      "id-1",
+      "id-2",
+      "id-3",
+      "id-4",
+      "id-2",
+    ]);
+    assert.fail("Should have thrown AppError for duplicate professionals");
+  } catch (err: any) {
+    assert.strictEqual(err instanceof AppError, true);
+    assert.strictEqual(err.statusCode, 400);
+    assert.ok(err.message.includes("Duplicate professionals are not allowed"));
+    console.log("✓ Correctly rejected duplicate professional IDs with 400 error");
+  }
+
   console.log("\nAll featured validation tests passed successfully! 🎉");
 }
 

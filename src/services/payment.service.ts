@@ -24,6 +24,8 @@ export interface VerifyReceiptOptions {
   membershipCategory?: string | null;
   membershipCategoryId?: string | null;
   expectedAmount?: number | null;
+  provider?: string | null;
+  billingCycle?: string | null;
 }
 
 type VerificationPayload = Record<string, unknown>;
@@ -308,7 +310,10 @@ export class PaymentService {
     }
 
     const actualAmount = Number(payment.amount) || 0;
-    if (expectedAmount > 0 && actualAmount >= expectedAmount) {
+    if (payment.provider?.toLowerCase() === "zelle") {
+      // Zelle annual membership ($50 USD) covers 1 full year (12 months) upon admin approval.
+      coveredMonths = 12;
+    } else if (expectedAmount > 0 && actualAmount >= expectedAmount) {
       coveredMonths = Math.max(1, Math.floor(actualAmount / expectedAmount));
     }
 
@@ -692,8 +697,10 @@ export class PaymentService {
     // Set to false or configure RECEIPT_VERIFY_BYPASS=false to re-enable upstream API verification.
     const bypassVerification = process.env.RECEIPT_VERIFY_BYPASS !== "false";
 
-    if (bypassVerification) {
-      // 1. Simulate submission process for approximately 7 seconds
+    const isZelle = options?.provider?.toLowerCase() === "zelle";
+
+    if (bypassVerification || isZelle) {
+      // 1. Simulate submission process for approximately 7 seconds (skip delay only if needed, keep consistent UX)
       await new Promise((resolve) => setTimeout(resolve, 7000));
 
       // 2. Fetch user to determine role and expected payment amount
@@ -755,9 +762,11 @@ export class PaymentService {
         }
       }
 
-      const targetCategoryAmount = categoryAmount
-        ? Number(categoryAmount)
-        : (expectedAmount > 0 ? expectedAmount : 0);
+      const targetCategoryAmount = isZelle
+        ? 50
+        : (categoryAmount
+          ? Number(categoryAmount)
+          : (expectedAmount > 0 ? expectedAmount : 0));
       const storedPaymentAmount = targetCategoryAmount > 0
         ? targetCategoryAmount.toFixed(2)
         : "0.00";
@@ -772,7 +781,7 @@ export class PaymentService {
         membershipCategoryEntity: categoryEntity || null,
         image: imagePath,
         url: null,
-        provider: null,
+        provider: isZelle ? "zelle" : null,
         reference: null,
         status: PaymentStatus.PENDING,
         date: new Date(),

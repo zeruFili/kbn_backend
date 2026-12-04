@@ -215,6 +215,18 @@ export class PaymentController {
         req.body.expectedAmount
       ) as string | number | undefined;
 
+      const paymentMethodRaw = (
+        req.body.paymentMethod ??
+        req.body.payment_method ??
+        req.body.provider
+      ) as string | undefined;
+      const isZelle = typeof paymentMethodRaw === "string" && paymentMethodRaw.trim().toLowerCase() === "zelle";
+
+      const billingCycleRaw = (
+        req.body.billingCycle ??
+        req.body.billing_cycle
+      ) as string | undefined;
+
       // Membership category selection is required before proceeding with payment
       if (!membershipCategoryRaw || !membershipCategoryRaw.trim()) {
         cleanupUploadedFiles(req);
@@ -253,7 +265,9 @@ export class PaymentController {
 
       const categoryCode = dbCategory ? dbCategory.code : categoryDefinition!.id;
       const categoryId = dbCategory ? dbCategory.id : null;
-      const categoryAmount = dbCategory ? Number(dbCategory.amount) : categoryDefinition!.amount;
+      const categoryAmount = isZelle
+        ? 50
+        : (dbCategory ? Number(dbCategory.amount) : categoryDefinition!.amount);
 
       // For now, do not verify payment amount based on membership category.
       // Focus on capturing selected category and storing it along with user's ID and category amount.
@@ -261,6 +275,8 @@ export class PaymentController {
         membershipCategory: categoryCode,
         membershipCategoryId: categoryId,
         expectedAmount: categoryAmount,
+        provider: isZelle ? "zelle" : null,
+        billingCycle: isZelle ? "yearly" : (billingCycleRaw || null),
       });
 
       if (result.verified && result.duplicate) {
